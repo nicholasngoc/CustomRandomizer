@@ -5,14 +5,10 @@ export type RandomizerList = {
 };
 
 const friendlyNames: Record<string, string> = {
-  arcraiders: 'Arc Raiders',
   deadlock: 'Deadlock',
   dow4: 'Warhammer 40K: Dawn of War IV',
   gsupps: 'G-Supps',
-  overwatch2: 'Overwatch 2',
   tea: 'Tea',
-  template: 'Template',
-  warhammer_battlesector: 'Warhammer 40K: Battlesector',
 };
 
 const rawLists = import.meta.glob('../../lists/*.txt', {
