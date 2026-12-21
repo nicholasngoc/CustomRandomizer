@@ -31,7 +31,7 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom';
-import { BrowserRouter } from 'react-router-dom';
+import { HashRouter } from 'react-router-dom';
 import { lists } from './data/lists';
 import {
   deleteRandomizerState,
@@ -496,9 +496,9 @@ const root = createRoot(document.getElementById('root')!);
 
 root.render(
   <StrictMode>
-    <BrowserRouter>
+    <HashRouter>
       <App />
-    </BrowserRouter>
+    </HashRouter>
   </StrictMode>,
 );
 
