@@ -60,3 +60,7 @@ export function writeRandomizerState(state: RandomizerState): void {
     setCookie(`${COOKIE_PREFIX}${listId}`, JSON.stringify(listState));
   });
 }
+
+export function deleteRandomizerState(listId: string): void {
+  document.cookie = `${encodeURIComponent(`${COOKIE_PREFIX}${listId}`)}=; max-age=0; path=/; samesite=lax`;
+}

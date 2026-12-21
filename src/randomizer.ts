@@ -8,6 +8,16 @@ export function createDefaultState(list: RandomizerList): ListState {
   };
 }
 
+export function reconcileListState(list: RandomizerList, state: ListState): ListState {
+  const items = new Set(list.items);
+  return {
+    counts: Object.fromEntries(
+      list.items.map((item) => [item, state.counts[item] ?? 1]),
+    ),
+    history: state.history.filter((item) => items.has(item)).slice(0, 25),
+  };
+}
+
 export type ProbableChoice = {
   item: string;
   count: number;

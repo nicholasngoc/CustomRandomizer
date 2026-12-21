@@ -1,6 +1,7 @@
 import { StrictMode, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  Alert,
   AppBar,
   Box,
   Breadcrumbs,
@@ -22,14 +23,30 @@ import {
   Close,
   Menu,
 } from '@mui/icons-material';
-import { Navigate, Route, Routes, Link as RouterLink, useLocation } from 'react-router-dom';
+import {
+  Navigate,
+  Route,
+  Routes,
+  Link as RouterLink,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { BrowserRouter } from 'react-router-dom';
 import { lists } from './data/lists';
 import {
+  deleteRandomizerState,
   readRandomizerState,
   writeRandomizerState,
   type RandomizerState,
 } from './state/cookies';
+import {
+  createUserListId,
+  loadUserLists,
+  mergeUserLists,
+  saveUserLists,
+  type UserListDraft,
+} from './state/userLists';
+import { createDefaultState, reconcileListState } from './randomizer';
 import HomePage from './pages/HomePage';
 import ListPage from './pages/ListPage';
 
@@ -76,8 +93,14 @@ const theme = createTheme({
 
 function App() {
   const [state, setState] = useState<RandomizerState>(() => readRandomizerState());
+  const [userListStore, setUserListStore] = useState(loadUserLists);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const allLists = useMemo(
+    () => mergeUserLists(lists, userListStore.lists, userListStore.hiddenListIds),
+    [userListStore.hiddenListIds, userListStore.lists],
+  );
 
   const updateState = (nextState: RandomizerState) => {
     setState(nextState);
@@ -85,10 +108,128 @@ function App() {
   };
 
   const selectedList = useMemo(() => {
-    return lists.find((list) => `/list/${list.id}` === location.pathname);
-  }, [location.pathname]);
+    return allLists.find((list) => `/list/${list.id}` === location.pathname);
+  }, [allLists, location.pathname]);
   const title = selectedList?.label ?? 'Home';
   const closeNavigation = () => setNavigationOpen(false);
+
+  const saveUserList = (draft: UserListDraft): string | null => {
+    const id = draft.id ?? createUserListId();
+    if (!draft.id && allLists.some((list) => list.id === id)) {
+      return 'Could not create a unique ID for this list. Please try again.';
+    }
+
+    const savedList = {
+      id,
+      label: draft.label.trim(),
+      items: draft.items.map((item) => item.trim()).filter(Boolean),
+    };
+    const currentList = allLists.find((list) => list.id === id);
+    const nextUserLists = [
+      ...userListStore.lists.filter((list) => list.id !== id),
+      savedList,
+    ];
+
+    try {
+      saveUserLists(nextUserLists, userListStore.hiddenListIds);
+    } catch (error) {
+      console.error('Unable to save randomizer list.', error);
+      return 'This list could not be saved in this browser. Check that browser storage is available and try again.';
+    }
+
+    setUserListStore({
+      lists: nextUserLists,
+      hiddenListIds: userListStore.hiddenListIds,
+      error: null,
+    });
+    if (currentList) {
+      const currentListState = state[id] ?? createDefaultState(currentList);
+      const nextState = {
+        ...state,
+        [id]: reconcileListState(savedList, currentListState),
+      };
+      setState(nextState);
+      writeRandomizerState(nextState);
+    }
+    if (!draft.id) navigate(`/list/${id}`);
+    return null;
+  };
+
+  const deleteUserList = (listId: string): string | null => {
+    const listToDelete = allLists.find((list) => list.id === listId);
+    if (!listToDelete) return 'This list is no longer available.';
+
+    const isBundledList = lists.some((list) => list.id === listId);
+    const nextHiddenListIds = isBundledList
+      ? [...new Set([...userListStore.hiddenListIds, listId])]
+      : userListStore.hiddenListIds;
+
+    const nextUserLists = userListStore.lists.filter((list) => list.id !== listId);
+    try {
+      saveUserLists(nextUserLists, nextHiddenListIds);
+    } catch (error) {
+      console.error('Unable to delete randomizer list.', error);
+      return 'This list could not be removed from this browser. Check that browser storage is available and try again.';
+    }
+
+    setUserListStore({
+      lists: nextUserLists,
+      hiddenListIds: nextHiddenListIds,
+      error: null,
+    });
+    const nextState = { ...state };
+    delete nextState[listId];
+    setState(nextState);
+    deleteRandomizerState(listId);
+    navigate('/');
+    return null;
+  };
+
+  const resetUserList = (listId: string): string | null => {
+    const originalList = lists.find((list) => list.id === listId);
+    if (!originalList || !userListStore.lists.some((list) => list.id === listId)) {
+      return 'The original bundled list could not be restored.';
+    }
+
+    const nextUserLists = userListStore.lists.filter((list) => list.id !== listId);
+    try {
+      saveUserLists(nextUserLists, userListStore.hiddenListIds);
+    } catch (error) {
+      console.error('Unable to restore original randomizer list.', error);
+      return 'The original list could not be restored in this browser. Check that browser storage is available and try again.';
+    }
+
+    setUserListStore({
+      lists: nextUserLists,
+      hiddenListIds: userListStore.hiddenListIds,
+      error: null,
+    });
+    const currentList = allLists.find((list) => list.id === listId) ?? originalList;
+    const currentListState = state[listId] ?? createDefaultState(currentList);
+    const nextState = {
+      ...state,
+      [listId]: reconcileListState(originalList, currentListState),
+    };
+    setState(nextState);
+    writeRandomizerState(nextState);
+    return null;
+  };
+
+  const restoreHiddenLists = (): string | null => {
+    try {
+      saveUserLists(userListStore.lists, []);
+    } catch (error) {
+      console.error('Unable to restore removed bundled lists.', error);
+      return 'Removed bundled lists could not be restored in this browser.';
+    }
+
+    setUserListStore({
+      lists: userListStore.lists,
+      hiddenListIds: [],
+      error: null,
+    });
+    return null;
+  };
 
   return (
     <ThemeProvider theme={theme}>
@@ -117,6 +258,9 @@ function App() {
               aria-label={navigationOpen ? 'Close navigation' : 'Open navigation'}
               onClick={() => setNavigationOpen((open) => !open)}
               sx={{
+                width: 38,
+                height: 38,
+                p: 0,
                 color: 'primary.light',
                 bgcolor: 'rgba(139, 188, 255, 0.1)',
                 border: '1px solid rgba(139, 188, 255, 0.2)',
@@ -261,7 +405,7 @@ function App() {
           >
             <ListItemText primary="Home" />
           </ListItemButton>
-          {lists.map((list) => (
+          {allLists.map((list) => (
             <ListItemButton
               key={list.id}
               component={RouterLink}
@@ -303,11 +447,43 @@ function App() {
           minHeight: `calc(100vh - ${navigationTop}px)`,
         }}
       >
+        {userListStore.error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {userListStore.error}
+          </Alert>
+        )}
         <Routes>
-          <Route path="/" element={<HomePage lists={lists} />} />
+          <Route
+            path="/"
+            element={(
+              <HomePage
+                lists={allLists}
+                bundledListIds={lists.map((list) => list.id)}
+                hiddenListCount={userListStore.hiddenListIds.length}
+                onSaveList={saveUserList}
+                onDeleteList={deleteUserList}
+                onRestoreHiddenLists={restoreHiddenLists}
+              />
+            )}
+          />
           <Route
             path="/list/:listId"
-            element={<ListPage lists={lists} state={state} updateState={updateState} />}
+            element={(
+              <ListPage
+                lists={allLists}
+                state={state}
+                updateState={updateState}
+                onSaveList={saveUserList}
+                hasLocalOverride={selectedList !== undefined && lists.some(
+                  (list) => list.id === selectedList.id,
+                ) && userListStore.lists.some((list) => list.id === selectedList.id)}
+                onDeleteList={deleteUserList}
+                onResetList={resetUserList}
+                isBundledList={selectedList !== undefined && lists.some(
+                  (list) => list.id === selectedList.id,
+                )}
+              />
+            )}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
