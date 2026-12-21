@@ -1,13 +1,18 @@
 {
   "compilerOptions": {
-    "module": "node16",
-    "esModuleInterop": true,
-    "target": "es2022",
-    "moduleResolution": "node16",
-    "sourceMap": true,
-    "outDir": "dist",
-    "rootDir": "src",
-    "types": ["node"],
-    "lib": ["es2022"]
-  }
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx"
+  },
+  "include": ["src", "vite.config.ts"]
 }
