@@ -84,7 +84,7 @@ async function init() {
 
   console.log('I have chosen: ', theChosen);
 
-  const updatedChosenForFilenameFlag = {};
+  const updatedChosenForFilenameFlag: { [listItem: string]: number } = {};
   list.forEach((listItem) => {
     if (listItem === theChosen || !chosenForFilenameFlag[listItem]) {
       updatedChosenForFilenameFlag[listItem] = 1;
