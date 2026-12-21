@@ -3,12 +3,12 @@ import { createRoot } from 'react-dom/client';
 import {
   AppBar,
   Box,
-  Collapse,
+  Breadcrumbs,
   Drawer,
   IconButton,
+  Link as MuiLink,
   List,
   ListItemButton,
-  ListItemIcon,
   ListItemText,
   ThemeProvider,
   Tooltip,
@@ -18,72 +18,77 @@ import {
   CssBaseline,
 } from '@mui/material';
 import {
-  ChevronLeft,
-  ChevronRight,
-  Coffee,
-  Groups,
-  HomeRounded,
-  LocalDrink,
-  MilitaryTech,
-  Radar,
-  Shield,
-  SportsEsports,
+  Casino,
+  Close,
+  Menu,
 } from '@mui/icons-material';
 import { Navigate, Route, Routes, Link as RouterLink, useLocation } from 'react-router-dom';
 import { BrowserRouter } from 'react-router-dom';
 import { lists } from './data/lists';
 import {
   readRandomizerState,
-  readSiteState,
   writeRandomizerState,
-  writeSiteState,
   type RandomizerState,
 } from './state/cookies';
 import HomePage from './pages/HomePage';
 import ListPage from './pages/ListPage';
 
-const expandedDrawerWidth = 240;
-const collapsedDrawerWidth = 72;
-
-const listIcons = {
-  arcraiders: Radar,
-  deadlock: SportsEsports,
-  dow4: Shield,
-  gsupps: LocalDrink,
-  overwatch2: Groups,
-  tea: Coffee,
-  warhammer_battlesector: MilitaryTech,
-};
+const headerHeight = 64;
+const breadcrumbHeight = 40;
+const navigationTop = headerHeight + breadcrumbHeight;
 
 const theme = createTheme({
   palette: {
     mode: 'dark',
-    primary: { main: '#90caf9' },
+    primary: {
+      main: '#8bbcff',
+      light: '#b7d5ff',
+      dark: '#477ebd',
+      contrastText: '#0b1524',
+    },
+    secondary: { main: '#8ad4eb' },
+    background: {
+      default: '#0d1726',
+      paper: '#15263c',
+    },
+    text: {
+      primary: '#e6effc',
+      secondary: '#a9bdd4',
+    },
+    divider: 'rgba(144, 190, 245, 0.16)',
+    success: {
+      main: '#65c58b',
+      light: '#8ee0ad',
+      dark: '#204735',
+    },
   },
   shape: { borderRadius: 12 },
+  components: {
+    MuiCard: {
+      styleOverrides: {
+        root: {
+          backgroundImage: 'none',
+        },
+      },
+    },
+  },
 });
 
 function App() {
   const [state, setState] = useState<RandomizerState>(() => readRandomizerState());
-  const [collapsed, setCollapsed] = useState(() => readSiteState().navRailCollapsed);
+  const [navigationOpen, setNavigationOpen] = useState(false);
   const location = useLocation();
-  const drawerWidth = collapsed ? collapsedDrawerWidth : expandedDrawerWidth;
-
-  const toggleNavigation = () => {
-    const nextCollapsed = !collapsed;
-    setCollapsed(nextCollapsed);
-    writeSiteState({ navRailCollapsed: nextCollapsed });
-  };
 
   const updateState = (nextState: RandomizerState) => {
     setState(nextState);
     writeRandomizerState(nextState);
   };
 
-  const title = useMemo(() => {
-    const selected = lists.find((list) => `/list/${list.id}` === location.pathname);
-    return selected?.label ?? 'Custom Randomizer';
+  const selectedList = useMemo(() => {
+    return lists.find((list) => `/list/${list.id}` === location.pathname);
   }, [location.pathname]);
+  const title = selectedList?.label ?? 'Home';
+  const closeNavigation = () => setNavigationOpen(false);
 
   return (
     <ThemeProvider theme={theme}>
@@ -91,99 +96,211 @@ function App() {
       <AppBar
         position="fixed"
         sx={{
-          ml: `${drawerWidth}px`,
-          width: `calc(100% - ${drawerWidth}px)`,
-          transition: (currentTheme) => currentTheme.transitions.create(['width', 'margin'], {
-            easing: currentTheme.transitions.easing.sharp,
-            duration: currentTheme.transitions.duration.standard,
-          }),
+          width: '100%',
+          bgcolor: 'background.paper',
+          color: 'text.primary',
+          borderBottom: 1,
+          borderColor: 'divider',
+          boxShadow: '0 8px 24px rgba(3, 10, 20, 0.18)',
+          zIndex: (currentTheme) => currentTheme.zIndex.drawer + 1,
         }}
       >
-        <Toolbar>
-          <Typography variant="h6" noWrap>{title}</Typography>
+        <Toolbar
+          sx={{
+            gap: 2,
+            px: { xs: 2, sm: 3 },
+            minHeight: `${headerHeight}px !important`,
+          }}
+        >
+          <Tooltip title={navigationOpen ? 'Close navigation' : 'Open navigation'}>
+            <IconButton
+              aria-label={navigationOpen ? 'Close navigation' : 'Open navigation'}
+              onClick={() => setNavigationOpen((open) => !open)}
+              sx={{
+                color: 'primary.light',
+                bgcolor: 'rgba(139, 188, 255, 0.1)',
+                border: '1px solid rgba(139, 188, 255, 0.2)',
+                borderRadius: 2,
+                '&:hover': { bgcolor: 'rgba(139, 188, 255, 0.18)' },
+              }}
+            >
+              <Menu />
+            </IconButton>
+          </Tooltip>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
+            <Box
+              sx={{
+                display: 'grid',
+                placeItems: 'center',
+                width: 38,
+                height: 38,
+                flexShrink: 0,
+                color: 'primary.light',
+                bgcolor: 'rgba(139, 188, 255, 0.14)',
+                borderRadius: 2,
+              }}
+            >
+              <Casino />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                variant="subtitle1"
+                noWrap
+                sx={{ fontWeight: 700, lineHeight: 1.2 }}
+              >
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                  Custom Randomizer
+                </Box>
+                <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                  Randomizer
+                </Box>
+              </Typography>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: { xs: 'none', sm: 'block' } }}
+              >
+                Pick what&apos;s next
+              </Typography>
+            </Box>
+          </Box>
         </Toolbar>
+        <Box
+          sx={{
+            height: breadcrumbHeight,
+            px: 3,
+            display: 'flex',
+            alignItems: 'center',
+            borderTop: 1,
+            borderColor: 'divider',
+          }}
+        >
+          <Breadcrumbs
+            aria-label="breadcrumb"
+            maxItems={2}
+            sx={{
+              minWidth: 0,
+              '& .MuiBreadcrumbs-ol': { flexWrap: 'nowrap' },
+            }}
+          >
+            {selectedList && (
+              <MuiLink
+                component={RouterLink}
+                to="/"
+                underline="hover"
+                color="text.secondary"
+                onClick={closeNavigation}
+              >
+                Home
+              </MuiLink>
+            )}
+            <Typography
+              color="primary.light"
+              variant="body2"
+              noWrap
+              sx={{ maxWidth: { xs: 180, sm: 320 } }}
+            >
+              {title}
+            </Typography>
+          </Breadcrumbs>
+        </Box>
       </AppBar>
       <Drawer
-        variant="permanent"
+        variant="temporary"
+        anchor="left"
+        open={navigationOpen}
+        onClose={closeNavigation}
+        ModalProps={{ keepMounted: true }}
         sx={{
-          width: drawerWidth,
-          flexShrink: 0,
-          whiteSpace: 'nowrap',
-          transition: (currentTheme) => currentTheme.transitions.create('width', {
-            easing: currentTheme.transitions.easing.sharp,
-            duration: currentTheme.transitions.duration.standard,
-          }),
           '& .MuiDrawer-paper': {
-            width: drawerWidth,
+            width: { xs: 'min(300px, calc(100vw - 48px))', sm: 300 },
             boxSizing: 'border-box',
-            overflowX: 'hidden',
-            transition: (currentTheme) => currentTheme.transitions.create('width', {
-              easing: currentTheme.transitions.easing.sharp,
-              duration: currentTheme.transitions.duration.standard,
-            }),
+            top: `${navigationTop}px`,
+            height: `calc(100% - ${navigationTop}px)`,
+            bgcolor: 'background.paper',
+            borderRightColor: 'divider',
           },
         }}
       >
-        <Toolbar sx={{ justifyContent: collapsed ? 'center' : 'flex-end', px: 1 }}>
-          <Tooltip title={collapsed ? 'Expand navigation' : 'Collapse navigation'} placement="right">
-            <IconButton
-              aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-              onClick={toggleNavigation}
-              size="small"
-            >
-              {collapsed ? <ChevronRight /> : <ChevronLeft />}
-            </IconButton>
-          </Tooltip>
-        </Toolbar>
-        <List>
-          <Tooltip title={collapsed ? 'Home' : ''} placement="right">
-            <ListItemButton
-              component={RouterLink}
-              to="/"
-              selected={location.pathname === '/'}
-              sx={{ minHeight: 48, justifyContent: collapsed ? 'center' : 'initial', px: 2.5 }}
-            >
-              <ListItemIcon sx={{ minWidth: collapsed ? 0 : 36, mr: collapsed ? 0 : 2 }}>
-                <HomeRounded />
-              </ListItemIcon>
-              <Collapse in={!collapsed} orientation="horizontal" timeout="auto">
-                <ListItemText primary="Home" />
-              </Collapse>
-            </ListItemButton>
-          </Tooltip>
+        <Box
+          sx={{
+            px: 2,
+            py: 1.5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+        >
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+            Choose a randomizer
+          </Typography>
+          <IconButton aria-label="Close navigation" onClick={closeNavigation} size="small">
+            <Close />
+          </IconButton>
+        </Box>
+        <List sx={{ p: 1 }}>
+          <ListItemButton
+            component={RouterLink}
+            to="/"
+            selected={location.pathname === '/'}
+            onClick={closeNavigation}
+            sx={{
+              minHeight: 48,
+              borderRadius: 2,
+              mb: 0.5,
+              '&.Mui-selected': {
+                bgcolor: 'rgba(139, 188, 255, 0.14)',
+                color: 'primary.light',
+              },
+              '&.Mui-selected:hover': {
+                bgcolor: 'rgba(139, 188, 255, 0.2)',
+              },
+            }}
+          >
+            <ListItemText primary="Home" />
+          </ListItemButton>
           {lists.map((list) => (
-            <Tooltip key={list.id} title={collapsed ? list.label : ''} placement="right">
-              <ListItemButton
-                component={RouterLink}
-                to={`/list/${list.id}`}
-                selected={location.pathname === `/list/${list.id}`}
-                sx={{ minHeight: 48, justifyContent: collapsed ? 'center' : 'initial', px: 2.5 }}
-              >
-                <ListItemIcon sx={{ minWidth: collapsed ? 0 : 36, mr: collapsed ? 0 : 2 }}>
-                  {(() => {
-                    const ListIcon = listIcons[list.id as keyof typeof listIcons] ?? SportsEsports;
-                    return <ListIcon />;
-                  })()}
-                </ListItemIcon>
-                <Collapse in={!collapsed} orientation="horizontal" timeout="auto">
-                  <ListItemText primary={list.label} />
-                </Collapse>
-              </ListItemButton>
-            </Tooltip>
+            <ListItemButton
+              key={list.id}
+              component={RouterLink}
+              to={`/list/${list.id}`}
+              selected={location.pathname === `/list/${list.id}`}
+              onClick={closeNavigation}
+              sx={{
+                minHeight: 48,
+                borderRadius: 2,
+                mb: 0.5,
+                '&.Mui-selected': {
+                  bgcolor: 'rgba(139, 188, 255, 0.14)',
+                  color: 'primary.light',
+                },
+                '&.Mui-selected:hover': {
+                  bgcolor: 'rgba(139, 188, 255, 0.2)',
+                },
+              }}
+            >
+              <ListItemText
+                primary={list.label}
+                sx={{
+                  minWidth: 0,
+                  '& .MuiListItemText-primary': {
+                    whiteSpace: 'normal',
+                    overflowWrap: 'anywhere',
+                  },
+                }}
+              />
+            </ListItemButton>
           ))}
         </List>
       </Drawer>
       <Box
         component="main"
         sx={{
-          ml: `${drawerWidth}px`,
-          mt: '64px',
+          mt: `${navigationTop}px`,
           p: 3,
-          minHeight: 'calc(100vh - 64px)',
-          transition: (currentTheme) => currentTheme.transitions.create('margin', {
-            easing: currentTheme.transitions.easing.sharp,
-            duration: currentTheme.transitions.duration.standard,
-          }),
+          minHeight: `calc(100vh - ${navigationTop}px)`,
         }}
       >
         <Routes>
@@ -199,10 +316,16 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(
+const root = createRoot(document.getElementById('root')!);
+
+root.render(
   <StrictMode>
     <BrowserRouter>
       <App />
     </BrowserRouter>
   </StrictMode>,
 );
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => root.unmount());
+}

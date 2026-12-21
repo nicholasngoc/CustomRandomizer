@@ -4,12 +4,8 @@ export type ListState = {
 };
 
 export type RandomizerState = Record<string, ListState>;
-export type SiteState = {
-  navRailCollapsed: boolean;
-};
 
 const COOKIE_PREFIX = 'custom-randomizer-state-';
-const SITE_STATE_COOKIE = 'custom-randomizer-site-state';
 
 function isListState(value: unknown): value is ListState {
   if (!value || typeof value !== 'object') return false;
@@ -26,28 +22,6 @@ function isListState(value: unknown): value is ListState {
       && count >= 1
       && Number.isSafeInteger(count),
   );
-}
-
-export function readSiteState(): SiteState {
-  const prefix = `${encodeURIComponent(SITE_STATE_COOKIE)}=`;
-  const cookie = document.cookie
-    .split('; ')
-    .find((entry) => entry.startsWith(prefix));
-
-  if (!cookie) return { navRailCollapsed: false };
-
-  try {
-    const state = JSON.parse(
-      decodeURIComponent(cookie.slice(prefix.length)),
-    ) as Partial<SiteState>;
-    return {
-      navRailCollapsed: typeof state.navRailCollapsed === 'boolean'
-        ? state.navRailCollapsed
-        : false,
-    };
-  } catch {
-    return { navRailCollapsed: false };
-  }
 }
 
 export function readRandomizerState(): RandomizerState {
@@ -79,10 +53,6 @@ function setCookie(name: string, value: string): void {
   document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; max-age=${
     60 * 60 * 24 * 365
   }; path=/; samesite=lax`;
-}
-
-export function writeSiteState(state: SiteState): void {
-  setCookie(SITE_STATE_COOKIE, JSON.stringify(state));
 }
 
 export function writeRandomizerState(state: RandomizerState): void {
